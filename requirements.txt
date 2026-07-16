@@ -1,0 +1,218 @@
+import os
+import pandas as pd
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
+
+FILE_NAME = "tasks.csv"
+
+# Create tasks.csv if it doesn't exist
+if not os.path.exists(FILE_NAME):
+    df = pd.DataFrame(columns=["description", "priority"])
+    df.to_csv(FILE_NAME, index=False)
+
+# Load tasks
+tasks = pd.read_csv(FILE_NAME)
+
+# Train ML model
+model = None
+
+def train_model():
+    global model
+
+    if len(tasks) >= 2:
+        model = make_pipeline(
+            CountVectorizer(),
+            MultinomialNB()
+        )
+
+        model.fit(tasks["description"], tasks["priority"])
+    else:
+        model = None
+
+
+train_model()
+
+
+# Save tasks
+def save_tasks():
+    tasks.to_csv(FILE_NAME, index=False)
+
+
+# Add Task
+def add_task(description, priority):
+    global tasks
+
+    priority = priority.capitalize()
+
+    if priority not in ["Low", "Medium", "High"]:
+        print("Invalid priority! Use Low, Medium or High.")
+        return
+
+    new_task = pd.DataFrame({
+        "description": [description],
+        "priority": [priority]
+    })
+
+    tasks = pd.concat([tasks, new_task], ignore_index=True)
+
+    save_tasks()
+    train_model()
+
+    print("Task added successfully.")
+
+
+# Remove Task
+def remove_task(description):
+    global tasks
+
+    if description not in tasks["description"].values:
+        print("Task not found.")
+        return
+
+    tasks = tasks[tasks["description"] != description]
+
+    save_tasks()
+    train_model()
+
+    print("Task removed successfully.")
+
+
+# List Tasks
+def list_tasks():
+
+    if tasks.empty:
+        print("\nNo tasks available.")
+        return
+
+    print("\n========== TASK LIST ==========")
+
+    for i, row in tasks.iterrows():
+        print(f"{i+1}. {row['description']} ({row['priority']})")
+
+
+# Recommend Priority
+def recommend_priority():
+
+    if model is None:
+        print("\nNot enough data to train the model.")
+        return
+
+    description = input("Enter new task description: ")
+
+    prediction = model.predict([description])[0]
+
+    print(f"Recommended Priority: {prediction}")
+
+
+# Prioritize Tasks
+def prioritize_tasks():
+
+    if tasks.empty:
+        print("No tasks available.")
+        return
+
+    priority_order = {
+        "High": 1,
+        "Medium": 2,
+        "Low": 3
+    }
+
+    sorted_tasks = tasks.copy()
+
+    sorted_tasks["order"] = sorted_tasks["priority"].map(priority_order)
+
+    sorted_tasks = sorted_tasks.sort_values("order")
+
+    sorted_tasks = sorted_tasks.drop(columns=["order"])
+
+    print("\n====== PRIORITIZED TASKS ======")
+
+    for i, row in sorted_tasks.iterrows():
+        print(f"{i+1}. {row['description']} ({row['priority']})")
+
+
+# Update Priority
+def update_priority():
+    global tasks
+
+    description = input("Enter task description: ")
+
+    if description not in tasks["description"].values:
+        print("Task not found.")
+        return
+
+    priority = input("Enter new priority (Low/Medium/High): ").capitalize()
+
+    if priority not in ["Low", "Medium", "High"]:
+        print("Invalid priority.")
+        return
+
+    tasks.loc[tasks["description"] == description, "priority"] = priority
+
+    save_tasks()
+    train_model()
+
+    print("Priority updated successfully.")
+
+
+# Search Task
+def search_task():
+
+    keyword = input("Enter keyword: ").lower()
+
+    result = tasks[
+        tasks["description"].str.lower().str.contains(keyword)
+    ]
+
+    if result.empty:
+        print("No matching task found.")
+    else:
+        print(result.to_string(index=False))
+
+
+# Main Menu
+while True:
+
+    print("\n========== TASK MANAGEMENT APP ==========")
+    print("1. Add Task")
+    print("2. Remove Task")
+    print("3. List Tasks")
+    print("4. Recommend Priority (Machine Learning)")
+    print("5. Show Prioritized Tasks")
+    print("6. Update Task Priority")
+    print("7. Search Task")
+    print("8. Exit")
+
+    choice = input("\nEnter your choice: ")
+
+    if choice == "1":
+        description = input("Enter task description: ")
+        priority = input("Enter priority (Low/Medium/High): ")
+        add_task(description, priority)
+
+    elif choice == "2":
+        description = input("Enter task description to remove: ")
+        remove_task(description)
+
+    elif choice == "3":
+        list_tasks()
+
+    elif choice == "4":
+        recommend_priority()
+
+    elif choice == "5":
+        prioritize_tasks()
+
+    elif choice == "6":
+        update_priority()
+
+    elif choice == "7":
+        search_task()
+
+    elif choice == "8":
+        print("Thank you for using the Task Management App!")
+        break
+
+    else:
+        print("Invalid choice. Please try again.")

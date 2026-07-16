@@ -1,0 +1,199 @@
+import os
+import pandas as pd
+from sklearn.tree import DecisionTreeClassifier
+
+FILE_NAME = "tasks.csv"
+
+
+def initialize_file():
+    if not os.path.exists(FILE_NAME):
+        df = pd.DataFrame(columns=["Task", "Priority", "Completed"])
+        df.to_csv(FILE_NAME, index=False)
+
+
+def load_tasks():
+    return pd.read_csv(FILE_NAME)
+
+
+def save_tasks(df):
+    df.to_csv(FILE_NAME, index=False)
+
+
+def add_task():
+    df = load_tasks()
+
+    task = input("Enter task: ")
+
+    print("\nPriority Levels")
+    print("1. High")
+    print("2. Medium")
+    print("3. Low")
+
+    choice = input("Choose priority (1-3): ")
+
+    priority_map = {
+        "1": "High",
+        "2": "Medium",
+        "3": "Low"
+    }
+
+    priority = priority_map.get(choice, "Medium")
+
+    new_task = pd.DataFrame({
+        "Task": [task],
+        "Priority": [priority],
+        "Completed": ["No"]
+    })
+
+    df = pd.concat([df, new_task], ignore_index=True)
+    save_tasks(df)
+
+    print("\nTask added successfully.")
+
+
+def remove_task():
+    df = load_tasks()
+
+    if df.empty:
+        print("\nNo tasks available.")
+        return
+
+    print(df[["Task", "Priority"]])
+
+    task = input("\nEnter task name to remove: ")
+
+    if task in df["Task"].values:
+        df = df[df["Task"] != task]
+        save_tasks(df)
+        print("Task removed.")
+    else:
+        print("Task not found.")
+
+
+def list_tasks():
+    df = load_tasks()
+
+    if df.empty:
+        print("\nNo tasks available.")
+    else:
+        print("\nCurrent Tasks")
+        print(df)
+
+
+def mark_completed():
+    df = load_tasks()
+
+    if df.empty:
+        print("\nNo tasks available.")
+        return
+
+    print(df[["Task", "Completed"]])
+
+    task = input("\nEnter task name to mark completed: ")
+
+    if task in df["Task"].values:
+        df.loc[df["Task"] == task, "Completed"] = "Yes"
+        save_tasks(df)
+        print("Task marked as completed.")
+    else:
+        print("Task not found.")
+
+
+def recommend_priority():
+    df = load_tasks()
+
+    if len(df) < 3:
+        print("\nNot enough data for recommendation.")
+        return
+
+    mapping = {
+        "Low": 0,
+        "Medium": 1,
+        "High": 2
+    }
+
+    reverse = {
+        0: "Low",
+        1: "Medium",
+        2: "High"
+    }
+
+    X = [[len(task)] for task in df["Task"]]
+    y = [mapping[p] for p in df["Priority"]]
+
+    model = DecisionTreeClassifier()
+    model.fit(X, y)
+
+    task = input("\nEnter a new task description: ")
+
+    prediction = model.predict([[len(task)]])[0]
+
+    print("\nRecommended Priority:", reverse[prediction])
+
+
+def prioritize_tasks():
+    df = load_tasks()
+
+    if df.empty:
+        print("\nNo tasks available.")
+        return
+
+    order = {
+        "High": 0,
+        "Medium": 1,
+        "Low": 2
+    }
+
+    df["Order"] = df["Priority"].map(order)
+    df = df.sort_values("Order")
+    df = df.drop(columns=["Order"])
+
+    print("\nPrioritized Tasks")
+    print(df)
+
+
+def menu():
+
+    initialize_file()
+
+    while True:
+
+        print("\n========== Task Management App ==========")
+        print("1. Add Task")
+        print("2. Remove Task")
+        print("3. List Tasks")
+        print("4. Prioritize Tasks")
+        print("5. Recommend Priority")
+        print("6. Mark Task Completed")
+        print("7. Exit")
+
+        choice = input("\nEnter choice: ")
+
+        if choice == "1":
+            add_task()
+
+        elif choice == "2":
+            remove_task()
+
+        elif choice == "3":
+            list_tasks()
+
+        elif choice == "4":
+            prioritize_tasks()
+
+        elif choice == "5":
+            recommend_priority()
+
+        elif choice == "6":
+            mark_completed()
+
+        elif choice == "7":
+            print("\nThank you for using Task Management App.")
+            break
+
+        else:
+            print("\nInvalid choice. Try again.")
+
+
+if __name__ == "__main__":
+    menu()
